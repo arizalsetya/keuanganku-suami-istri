@@ -201,6 +201,13 @@ export default function CheckoutPage() {
     }
   }
 
+  function printReceipt() {
+    if (!receipt) return
+    window.setTimeout(() => {
+      window.print()
+    }, 60)
+  }
+
   async function downloadReceipt() {
     if (!receipt) return
     const { jsPDF } = await import('jspdf')
@@ -481,7 +488,7 @@ export default function CheckoutPage() {
               <div className="no-print" style={{ marginTop: 16 }}>
                 <p style={{ fontSize: 13, fontWeight: 500, color: '#412402', marginBottom: 8 }}>Nota mau dikirim atau dicetak?</p>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                  <button className="btn-dark" onClick={() => window.print()}>Cetak nota</button>
+                  <button className="btn-dark" onClick={printReceipt}>Cetak nota</button>
                   <button className="btn-yellow" onClick={() => setReceiptMode('whatsapp')}>Kirim WhatsApp</button>
                 </div>
                 <p style={{ fontSize: 11, color: '#854F0B', marginTop: 8 }}>Untuk printer Bluetooth, hubungkan printer ke perangkat dan pilih di dialog cetak browser.</p>

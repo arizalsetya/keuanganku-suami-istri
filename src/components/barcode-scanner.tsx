@@ -90,7 +90,10 @@ export default function BarcodeScanner({ onDetected }: BarcodeScannerProps) {
         if (track && trackSettings?.deviceId && !selectedCameraId) {
           setSelectedCameraId(trackSettings.deviceId)
         }
-        setTorchAvailable(Boolean(controls.switchTorch) && Boolean(track && 'torch' in track.getCapabilities()))
+
+        const capabilities = track && typeof track.getCapabilities === 'function' ? track.getCapabilities() : undefined
+        const supportsTorch = Boolean(controls.switchTorch) && Boolean(capabilities && 'torch' in capabilities)
+        setTorchAvailable(supportsTorch)
 
         const inputs = await navigator.mediaDevices.enumerateDevices()
         if (!active) return

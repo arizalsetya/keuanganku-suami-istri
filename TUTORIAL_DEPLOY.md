@@ -216,8 +216,9 @@ Ini adalah langkah yang PALING KRUSIAL. Tanpa ini, app tidak bisa terhubung ke d
 | `SUPABASE_SERVICE_ROLE_KEY` | service_role key dari Supabase (dari Bagian 2.7) |
 | `ADMIN_EMAIL` | Email untuk login admin, contoh: `admin@keuanganku.com` |
 | `ADMIN_PASSWORD` | Password admin yang kuat, contoh: `AdminKuat2025!` |
+| `ADMIN_SESSION_SECRET` | Rahasia acak minimal 32 karakter untuk menandatangani sesi admin |
 
-**6.3** Pastikan semua 5 variabel sudah terisi dengan benar
+**6.3** Pastikan semua 6 variabel sudah terisi dengan benar. Buat `ADMIN_SESSION_SECRET` secara acak dan jangan gunakan ulang password admin.
 
 **6.4** Klik tombol **"Deploy"**
 

@@ -27,7 +27,9 @@ export async function GET(req: NextRequest) {
     // Merge payments into debts
     const result = debts.map((debt: any) => ({
       ...debt,
-      debt_payments: payments.filter((p: any) => p.debt_id === debt.id)
+      debt_payments: payments
+        .filter((p: any) => p.debt_id === debt.id)
+        .map((payment: any) => ({ ...payment, nominal: Number(payment.nominal) })),
     }))
 
     return NextResponse.json(result)
@@ -37,10 +39,29 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const { company_id, type, nama, keterangan, total, jatuh_tempo } = await req.json()
+  let body: Record<string, unknown>
+  try {
+    body = await req.json()
+  } catch {
+    return NextResponse.json({ error: 'Data permintaan tidak valid.' }, { status: 400 })
+  }
 
-  if (!company_id || !type || !nama || !total)
+  const { company_id, type, nama, keterangan, total, jatuh_tempo } = body
+  const debtTotal = Number(total)
+
+  if (
+    typeof company_id !== 'string' ||
+    !company_id ||
+    (type !== 'utang' && type !== 'piutang') ||
+    typeof nama !== 'string' ||
+    !nama.trim() ||
+    !Number.isFinite(debtTotal) ||
+    debtTotal <= 0 ||
+    (keterangan !== undefined && typeof keterangan !== 'string') ||
+    (jatuh_tempo !== undefined && jatuh_tempo !== null && typeof jatuh_tempo !== 'string')
+  ) {
     return NextResponse.json({ error: 'Field tidak lengkap' }, { status: 400 })
+  }
 
   // Cek apakah perusahaan owner (tidak boleh mengubah data)
   const { isOwner, response: ownerError } = await checkOwnerAccess(company_id)
@@ -50,7 +71,15 @@ export async function POST(req: NextRequest) {
 
   const { data, error } = await supabase
     .from('debts')
-    .insert({ company_id, type, nama, keterangan, total, jatuh_tempo, lunas: false })
+    .insert({
+      company_id,
+      type,
+      nama: nama.trim(),
+      keterangan: typeof keterangan === 'string' ? keterangan.trim() : '',
+      total: debtTotal,
+      jatuh_tempo: jatuh_tempo || null,
+      lunas: false,
+    })
     .select()
     .single()
 
@@ -59,7 +88,17 @@ export async function POST(req: NextRequest) {
 }
 
 export async function PATCH(req: NextRequest) {
-  const { id, lunas } = await req.json()
+  let body: Record<string, unknown>
+  try {
+    body = await req.json()
+  } catch {
+    return NextResponse.json({ error: 'Data permintaan tidak valid.' }, { status: 400 })
+  }
+
+  const { id, lunas } = body
+  if (typeof id !== 'string' || !id || typeof lunas !== 'boolean') {
+    return NextResponse.json({ error: 'ID dan status pelunasan tidak valid.' }, { status: 400 })
+  }
 
   // Ambil company_id dari debt record untuk cek role
   const supabase = createServerSupabase()

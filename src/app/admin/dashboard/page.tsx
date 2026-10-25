@@ -11,6 +11,7 @@ export default function AdminDashboardPage() {
   const [loading, setLoading] = useState(true)
   const [addOk, setAddOk] = useState('')
   const [addErr, setAddErr] = useState('')
+  const [loadErr, setLoadErr] = useState('')
   // form fields
   const [fName, setFName] = useState('')
   const [fEmail, setFEmail] = useState('')
@@ -27,9 +28,21 @@ export default function AdminDashboardPage() {
 
   async function loadCompanies() {
     setLoading(true)
-    const res = await fetch('/api/companies')
-    if (res.ok) setCompanies(await res.json())
-    setLoading(false)
+    setLoadErr('')
+    try {
+      const res = await fetch('/api/companies')
+      if (res.status === 401) {
+        localStorage.removeItem('admin_session')
+        router.push('/admin')
+        return
+      }
+      if (!res.ok) throw new Error('Gagal memuat daftar perusahaan.')
+      setCompanies(await res.json())
+    } catch (error) {
+      setLoadErr(error instanceof Error ? error.message : 'Gagal memuat daftar perusahaan.')
+    } finally {
+      setLoading(false)
+    }
   }
 
   async function toggleActive(id: string, current: boolean) {
@@ -43,8 +56,8 @@ export default function AdminDashboardPage() {
 
   async function addCompany() {
     setAddOk(''); setAddErr('')
-    if (!fName || !fEmail || !fPin || fPin !== fPin2 || fPin.length < 4) {
-      setAddErr('Lengkapi semua field. PIN minimal 4 digit dan harus sama.'); return
+    if (!fName || !fEmail || !/^\d{6}$/.test(fPin) || fPin !== fPin2) {
+      setAddErr('Lengkapi semua field. PIN harus tepat 6 digit angka dan harus sama.'); return
     }
     const res = await fetch('/api/companies', {
       method: 'POST',
@@ -61,7 +74,19 @@ export default function AdminDashboardPage() {
     }
   }
 
-  function logout() { localStorage.removeItem('admin_session'); router.push('/admin') }
+  async function logout() {
+    try {
+      const response = await fetch('/api/auth/admin', { method: 'DELETE' })
+      if (!response.ok) {
+        setLoadErr('Gagal mengakhiri sesi admin. Silakan coba lagi.')
+        return
+      }
+      localStorage.removeItem('admin_session')
+      router.push('/admin')
+    } catch {
+      setLoadErr('Gagal menghubungi server untuk mengakhiri sesi admin.')
+    }
+  }
 
   const aktif = companies.filter(c => c.active).length
 
@@ -92,6 +117,7 @@ export default function AdminDashboardPage() {
       </div>
 
       <div style={{ padding: 16 }}>
+        {loadErr && <p style={{ color: '#A32D2D', marginBottom: 12, fontSize: 13 }}>{loadErr}</p>}
 
         {/* ===== TAB: OVERVIEW ===== */}
         {tab === 'overview' && (
@@ -190,12 +216,12 @@ export default function AdminDashboardPage() {
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 12 }}>
                 <div>
-                  <label style={{ display: 'block', fontSize: 13, color: '#633806', marginBottom: 4, fontWeight: 500 }}>PIN (min 4 digit)</label>
-                  <input style={inputStyle} type="password" value={fPin} onChange={e => setFPin(e.target.value)} maxLength={6} placeholder="••••••" />
+                  <label style={{ display: 'block', fontSize: 13, color: '#633806', marginBottom: 4, fontWeight: 500 }}>PIN (6 digit)</label>
+                  <input style={inputStyle} type="password" value={fPin} onChange={e => setFPin(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" maxLength={6} placeholder="••••••" />
                 </div>
                 <div>
                   <label style={{ display: 'block', fontSize: 13, color: '#633806', marginBottom: 4, fontWeight: 500 }}>Ulangi PIN</label>
-                  <input style={inputStyle} type="password" value={fPin2} onChange={e => setFPin2(e.target.value)} maxLength={6} placeholder="••••••" />
+                  <input style={inputStyle} type="password" value={fPin2} onChange={e => setFPin2(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" maxLength={6} placeholder="••••••" />
                 </div>
               </div>
               <div style={{ marginBottom: 16 }}>

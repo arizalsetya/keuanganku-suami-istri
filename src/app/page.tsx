@@ -54,7 +54,7 @@ export default function LoginPage() {
         </div>
         <div style={{ marginBottom: 12 }}>
           <label style={{ display: 'block', fontSize: 13, color: '#633806', marginBottom: 4, fontWeight: 500 }}>PIN (6 digit)</label>
-          <input type="password" value={pin} onChange={e => setPin(e.target.value)} maxLength={6} placeholder="••••••" onKeyDown={e => e.key === 'Enter' && doLogin()} />
+          <input type="password" value={pin} onChange={e => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" maxLength={6} placeholder="••••••" onKeyDown={e => e.key === 'Enter' && doLogin()} />
         </div>
         {err && <p style={{ fontSize: 12, color: '#A32D2D', marginBottom: 8 }}>{err}</p>}
         <button className="btn-yellow" onClick={doLogin} disabled={loading}>
