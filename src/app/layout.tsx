@@ -2,8 +2,8 @@ import type { Metadata } from 'next'
 import './globals.css'
 
 export const metadata: Metadata = {
-  title: 'KeuanganKu — Kontrol Keuangan Usaha',
-  description: 'Aplikasi pencatatan keuangan usaha, multi-perusahaan.',
+  title: 'KeuanganKu — Keuangan Keluarga',
+  description: 'Catat dan kelola pengeluaran keuangan keluarga.',
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

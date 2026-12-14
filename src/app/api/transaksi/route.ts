@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createServerSupabase } from '@/lib/supabase-server'
 import { checkOwnerAccess } from '@/lib/check-owner-access'
+import { EXPENSE_CATEGORIES, TRANSACTION_INPUTTERS } from '@/lib/transaction-meta'
 
 // GET: ambil semua transaksi perusahaan
 export async function GET(req: NextRequest) {
@@ -28,10 +29,21 @@ export async function POST(req: NextRequest) {
   if (ownerError || isOwner) return ownerError || NextResponse.json({ error: 'Akses ditolak' }, { status: 403 })
 
   const supabase = createServerSupabase()
-  const { type, tanggal, ket, nominal, catatan, details } = body
+  const { type, tanggal, ket, nominal, catatan, details, category, entered_by } = body
 
   let finalNominal = Number(nominal || 0)
   let finalCatatan = typeof catatan === 'string' ? catatan : ''
+  const hasTransactionMetadata = category !== undefined || entered_by !== undefined
+
+  if (hasTransactionMetadata && (!entered_by || !TRANSACTION_INPUTTERS.includes(entered_by))) {
+    return NextResponse.json({ error: 'Nama pencatat tidak valid' }, { status: 400 })
+  }
+  if (type === 'keluar' && hasTransactionMetadata && (
+    !category ||
+    !EXPENSE_CATEGORIES.includes(category)
+  )) {
+    return NextResponse.json({ error: 'Klasifikasi pengeluaran tidak valid' }, { status: 400 })
+  }
 
   if (Array.isArray(details) && details.length > 0) {
     const cleanDetails = details
@@ -51,8 +63,14 @@ export async function POST(req: NextRequest) {
 
     if (cleanDetails.length > 0) {
       finalNominal = cleanDetails.reduce((sum: number, item: any) => sum + item.subtotal, 0)
-      finalCatatan = JSON.stringify(cleanDetails)
+      finalCatatan = hasTransactionMetadata
+        ? JSON.stringify({ items: cleanDetails, ...(category ? { category } : {}), entered_by, note: finalCatatan })
+        : JSON.stringify(cleanDetails)
     }
+  }
+
+  if (hasTransactionMetadata && !(Array.isArray(details) && details.length > 0)) {
+    finalCatatan = JSON.stringify({ ...(category ? { category } : {}), entered_by, note: finalCatatan })
   }
 
   if (!company_id || !type || !tanggal || !ket || !finalNominal) {

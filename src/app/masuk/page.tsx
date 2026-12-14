@@ -2,6 +2,7 @@
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { today } from '@/lib/utils'
+import { TRANSACTION_INPUTTERS } from '@/lib/transaction-meta'
 
 export default function FormMasukPage() {
   const router = useRouter()
@@ -10,6 +11,7 @@ export default function FormMasukPage() {
   const [ket, setKet]   = useState('')
   const [nom, setNom]   = useState('')
   const [cat, setCat]   = useState('')
+  const [enteredBy, setEnteredBy] = useState<string>(TRANSACTION_INPUTTERS[0])
   const [loading, setLoading] = useState(false)
   const [ok, setOk]     = useState(false)
   const [err, setErr]   = useState('')
@@ -31,7 +33,7 @@ export default function FormMasukPage() {
     const res = await fetch('/api/transaksi', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ company_id: coId, type: 'masuk', tanggal: tgl, ket, nominal: parseFloat(nom), catatan: cat }),
+      body: JSON.stringify({ company_id: coId, type: 'masuk', tanggal: tgl, ket, nominal: parseFloat(nom), catatan: cat, entered_by: enteredBy }),
     })
     const data = await res.json()
     if (res.ok) { setOk(true); setTimeout(() => router.push('/dashboard'), 1400) }
@@ -53,6 +55,12 @@ export default function FormMasukPage() {
           <div style={{ marginBottom: 12 }}>
             <label style={{ display: 'block', fontSize: 13, color: '#633806', marginBottom: 4, fontWeight: 500 }}>Keterangan / sumber</label>
             <input value={ket} onChange={e => setKet(e.target.value)} placeholder="Penjualan produk A, Bayaran klien B..." />
+          </div>
+          <div style={{ marginBottom: 12 }}>
+            <label style={{ display: 'block', fontSize: 13, color: '#633806', marginBottom: 4, fontWeight: 500 }}>Dicatat oleh</label>
+            <select value={enteredBy} onChange={e => setEnteredBy(e.target.value)}>
+              {TRANSACTION_INPUTTERS.map(value => <option key={value} value={value}>{value}</option>)}
+            </select>
           </div>
           <div style={{ marginBottom: 12 }}>
             <label style={{ display: 'block', fontSize: 13, color: '#633806', marginBottom: 4, fontWeight: 500 }}>Jumlah (Rp)</label>

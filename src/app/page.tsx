@@ -32,7 +32,7 @@ export default function LoginPage() {
     localStorage.setItem('co_name', data.name)
     localStorage.setItem('user_role', data.role || 'user')
     localStorage.setItem('is_owner', String(data.role === 'owner'))
-    router.push(data.role === 'owner' ? '/dashboard' : '/pilih-mode')
+    router.push('/dashboard')
     setLoading(false)
   }
 
@@ -43,7 +43,7 @@ export default function LoginPage() {
         <div style={{ textAlign: 'center', marginBottom: 24 }}>
           <div style={{ width: 56, height: 56, background: '#FFC107', borderRadius: 14, display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 10px', fontSize: 26, color: '#412402', fontWeight: 500 }}>✦</div>
           <h2 style={{ fontSize: 20, fontWeight: 500, color: '#412402' }}>KeuanganKu</h2>
-          <p style={{ fontSize: 13, color: '#854F0B', marginTop: 2 }}>Aplikasi kontrol keuangan usaha</p>
+          <p style={{ fontSize: 13, color: '#854F0B', marginTop: 2 }}>Catatan keuangan keluarga</p>
         </div>
 
         <div style={{ display: 'inline-block', fontSize: 11, padding: '3px 10px', borderRadius: 99, background: '#FAEEDA', color: '#633806', marginBottom: 16, fontWeight: 500 }}>Login sebagai pengguna</div>

@@ -3,10 +3,11 @@ import { useEffect, useState, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { fmt } from '@/lib/utils'
 import dynamic from 'next/dynamic'
+import { parseTransactionMetadata } from '@/lib/transaction-meta'
 
 const BarChart = dynamic(() => import('@/components/BarChart'), { ssr: false })
 
-interface Txn { id: string; type: string; tanggal: string; ket: string; nominal: number; nota_num: string }
+interface Txn { id: string; type: string; tanggal: string; ket: string; nominal: number; nota_num: string; catatan?: string }
 interface DebtPayment { nominal: number }
 interface Debt { id: string; type: 'utang' | 'piutang'; nama: string; total: number; jatuh_tempo: string | null; lunas: boolean; debt_payments?: DebtPayment[] }
 
@@ -18,6 +19,8 @@ export default function DashboardPage() {
   const [debts, setDebts]   = useState<Debt[]>([])
   const [loading, setLoading] = useState(true)
   const [isOwner, setIsOwner] = useState(false)
+  const [monthlySalary, setMonthlySalary] = useState('')
+  const [salaryMessage, setSalaryMessage] = useState('')
 
   useEffect(() => {
     const id   = localStorage.getItem('co_id')
@@ -25,6 +28,7 @@ export default function DashboardPage() {
     const role = localStorage.getItem('user_role') || 'user'
     if (!id) { router.push('/'); return }
     setCoId(id); setCoName(name || ''); setIsOwner(role === 'owner')
+    setMonthlySalary(localStorage.getItem(`monthly_salary_${id}`) || '')
     Promise.all([
       fetch(`/api/transaksi?co_id=${id}`).then(r => r.json()),
       fetch(`/api/debts?co_id=${id}`).then(r => r.json()),
@@ -33,13 +37,30 @@ export default function DashboardPage() {
 
   const now = new Date()
   const mon = now.getMonth(), yr = now.getFullYear()
+  const monthKey = `${yr}-${String(mon + 1).padStart(2, '0')}`
   let totalIn = 0, totalOut = 0
   txns.forEach(t => {
-    const d = new Date(t.tanggal)
-    if (d.getMonth() === mon && d.getFullYear() === yr) {
-      t.type === 'masuk' ? (totalIn += t.nominal) : (totalOut += t.nominal)
+    if (t.tanggal.slice(0, 7) === monthKey) {
+      t.type === 'masuk' ? (totalIn += Number(t.nominal)) : (totalOut += Number(t.nominal))
     }
   })
+  const salary = Number(monthlySalary) || 0
+  const daysInMonth = new Date(yr, mon + 1, 0).getDate()
+  const dayOfMonth = now.getDate()
+  const dailyBudget = salary / daysInMonth
+  const idealSpendToDate = dailyBudget * dayOfMonth
+  const spendingPercent = salary > 0 ? (totalOut / salary) * 100 : 0
+  const elapsedPercent = (dayOfMonth / daysInMonth) * 100
+  const earlyMonthOverspend = salary > 0 && dayOfMonth <= Math.floor(daysInMonth / 2) && totalOut > salary / 2
+  const aboveDailyPace = salary > 0 && totalOut > idealSpendToDate
+  const categorySpending = txns
+    .filter(t => t.type === 'keluar' && t.tanggal.slice(0, 7) === monthKey)
+    .reduce<Record<string, number>>((totals, transaction) => {
+      const category = parseTransactionMetadata(transaction.catatan).category || 'Belum diklasifikasi'
+      totals[category] = (totals[category] || 0) + Number(transaction.nominal)
+      return totals
+    }, {})
+  const topCategories = Object.entries(categorySpending).sort((a, b) => b[1] - a[1])
   const saldo = totalIn - totalOut
   const recent = txns.slice(0, 5)
   const debtBalance = (d: Debt) => d.total - (d.debt_payments || []).reduce((sum, payment) => sum + payment.nominal, 0)
@@ -54,6 +75,17 @@ export default function DashboardPage() {
   const totalUtang = activeDebts.filter(d => d.type === 'utang').reduce((sum, d) => sum + debtBalance(d), 0)
   const totalPiutang = activeDebts.filter(d => d.type === 'piutang').reduce((sum, d) => sum + debtBalance(d), 0)
 
+  function saveMonthlySalary() {
+    const value = Number(monthlySalary)
+    if (!Number.isFinite(value) || value < 0) {
+      setSalaryMessage('Masukkan gaji bulanan dengan nominal yang valid.')
+      return
+    }
+    localStorage.setItem(`monthly_salary_${coId}`, String(value))
+    setMonthlySalary(String(value))
+    setSalaryMessage('Gaji bulanan tersimpan.')
+  }
+
   function dueLabel(dueDate: string | null) {
     if (!dueDate) return 'Belum ada jatuh tempo'
     const today = new Date()
@@ -66,7 +98,13 @@ export default function DashboardPage() {
     return `Jatuh tempo ${dueDate}`
   }
 
-  function logout() { localStorage.clear(); router.push('/') }
+  function logout() {
+    localStorage.removeItem('co_id')
+    localStorage.removeItem('co_name')
+    localStorage.removeItem('user_role')
+    localStorage.removeItem('is_owner')
+    router.push('/')
+  }
 
   if (loading) return <div style={{ background: '#FFF8E1', minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#854F0B' }}>Memuat data...</div>
 
@@ -91,6 +129,60 @@ export default function DashboardPage() {
       </div>
 
       <div style={{ padding: 16 }}>
+        <div className="card" style={{ marginBottom: 14 }}>
+          <p style={{ fontSize: 14, fontWeight: 500, color: '#412402', marginBottom: 4 }}>Batas pengeluaran keluarga</p>
+          <p style={{ fontSize: 12, color: '#854F0B', marginBottom: 10 }}>
+            Atur gaji pokok bulanan untuk menghitung anggaran harian berdasarkan {daysInMonth} hari bulan ini. Pengaturan tersimpan di browser ini.
+          </p>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <input
+              aria-label="Gaji pokok bulanan"
+              type="number"
+              min="0"
+              value={monthlySalary}
+              onChange={event => { setMonthlySalary(event.target.value); setSalaryMessage('') }}
+              placeholder="Gaji pokok bulanan (Rp)"
+            />
+            <button onClick={saveMonthlySalary} style={{ background: '#412402', color: '#FFC107', border: 0, borderRadius: 8, padding: '8px 14px', fontSize: 12, cursor: 'pointer', whiteSpace: 'nowrap' }}>Simpan</button>
+          </div>
+          {salaryMessage && <p role="status" style={{ fontSize: 11, color: '#854F0B', marginTop: 6 }}>{salaryMessage}</p>}
+          {salary > 0 && (
+            <div style={{ marginTop: 12 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 11, color: '#633806' }}>
+                <span>Pengeluaran {fmt(totalOut)} ({spendingPercent.toFixed(1)}% gaji)</span>
+                <span>Waktu bulan {elapsedPercent.toFixed(1)}%</span>
+              </div>
+              <div style={{ height: 8, background: '#FFF3CD', borderRadius: 99, overflow: 'hidden', marginTop: 6 }}>
+                <div style={{ width: `${Math.min(spendingPercent, 100)}%`, height: '100%', background: earlyMonthOverspend || aboveDailyPace ? '#D85A30' : '#1D9E75', transition: 'width 0.2s' }} />
+              </div>
+              <p style={{ fontSize: 11, color: '#854F0B', marginTop: 6 }}>
+                Anggaran ideal sampai hari ke-{dayOfMonth}: {fmt(idealSpendToDate)} (±{fmt(dailyBudget)} per hari).
+              </p>
+              {earlyMonthOverspend ? (
+                <p role="alert" style={{ background: '#FAECE7', color: '#993C1D', padding: '10px 12px', borderRadius: 8, fontSize: 12, fontWeight: 500, marginTop: 8 }}>
+                  Pengeluaran sudah mencapai {spendingPercent.toFixed(1)}% dari gaji sebelum pertengahan bulan. Yuk, lebih berhemat untuk menjaga kebutuhan sampai akhir bulan.
+                </p>
+              ) : aboveDailyPace ? (
+                <p role="status" style={{ background: '#FFF3CD', color: '#854F0B', padding: '9px 12px', borderRadius: 8, fontSize: 12, marginTop: 8 }}>
+                  Pengeluaran lebih cepat daripada anggaran harian bulan ini. Pertimbangkan untuk mengurangi pengeluaran berikutnya.
+                </p>
+              ) : null}
+            </div>
+          )}
+        </div>
+
+        <div className="card" style={{ marginBottom: 14 }}>
+          <p style={{ fontSize: 14, fontWeight: 500, color: '#412402', marginBottom: 8 }}>Pengeluaran berdasarkan klasifikasi</p>
+          {topCategories.length === 0 ? (
+            <p style={{ fontSize: 12, color: '#854F0B' }}>Belum ada pengeluaran bulan ini.</p>
+          ) : topCategories.map(([category, amount]) => (
+            <div key={category} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '7px 0', borderTop: '0.5px solid #FFF3CD', fontSize: 12 }}>
+              <span style={{ color: '#633806' }}>{category}</span>
+              <strong style={{ color: '#993C1D', whiteSpace: 'nowrap' }}>{fmt(amount)}</strong>
+            </div>
+          ))}
+        </div>
+
         {/* Grafik 6 bulan */}
         <div className="card" style={{ marginBottom: 14, padding: '11px 13px' }}>
           <p style={{ fontSize: 12, fontWeight: 500, color: '#412402', marginBottom: 7 }}>Keuangan 6 bulan terakhir</p>
@@ -145,8 +237,8 @@ export default function DashboardPage() {
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 16 }}>
           {[
-            { label: 'Uang masuk', desc: 'Catat + buat nota', bg: '#E1F5EE', icon: '↑', href: '/masuk', editable: true },
-            { label: 'Uang keluar', desc: 'Catat + bukti bayar', bg: '#FAECE7', icon: '↓', href: '/keluar', editable: true },
+            { label: 'Pemasukan', desc: 'Catat uang masuk keluarga', bg: '#E1F5EE', icon: '↑', href: '/masuk', editable: true },
+            { label: 'Pengeluaran keluarga', desc: 'Catat keperluan dan klasifikasi', bg: '#FAECE7', icon: '↓', href: '/keluar', editable: true },
             { label: 'Riwayat & nota', desc: 'Lihat & download PDF', bg: '#E6F1FB', icon: '◻', href: '/riwayat', editable: false },
             { label: 'Rekap bulanan', desc: 'Laporan & download', bg: '#EAF3DE', icon: '▤', href: '/rekap', editable: false },
             { label: 'Utang & Piutang', desc: 'Catat & cicil utang piutang', bg: '#F0E6FB', icon: '⇄', href: '/utang', editable: true },
@@ -178,9 +270,19 @@ export default function DashboardPage() {
               <div style={{ width: 8, height: 8, borderRadius: '50%', background: t.type === 'masuk' ? '#1D9E75' : '#D85A30', flexShrink: 0 }} />
               <div style={{ flex: 1, minWidth: 0 }}>
                 <p style={{ fontSize: 12, fontWeight: 500, color: '#412402', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {t.ket} <span className="badge-nota">Nota</span>
+                  {t.ket}
                 </p>
-                <p style={{ fontSize: 10, color: '#854F0B' }}>{t.tanggal}</p>
+                <p style={{ fontSize: 10, color: '#854F0B' }}>
+                  {t.tanggal}
+                  {(() => {
+                    const metadata = parseTransactionMetadata(t.catatan)
+                    const details = [
+                      metadata.enteredBy || (t.type === 'keluar' ? 'Pencatat belum diisi' : ''),
+                      t.type === 'keluar' ? metadata.category || 'Belum diklasifikasi' : '',
+                    ].filter(Boolean)
+                    return details.length ? ` · ${details.join(' · ')}` : ''
+                  })()}
+                </p>
               </div>
               <p style={{ fontSize: 12, fontWeight: 500, color: t.type === 'masuk' ? '#0F6E56' : '#993C1D', whiteSpace: 'nowrap' }}>
                 {t.type === 'masuk' ? '+' : '-'}{fmt(t.nominal)}
@@ -190,7 +292,6 @@ export default function DashboardPage() {
         </div>
 
         <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-          {!isOwner && <button style={{ background: '#FAEEDA', color: '#412402', border: '0.5px solid #FAC775', padding: '8px 14px', borderRadius: 8, fontSize: 13, cursor: 'pointer', fontWeight: 500 }} onClick={() => router.push('/kasir')}>Menu Kasir</button>}
           <button style={{ background: '#412402', color: '#FFC107', border: 'none', padding: '8px 18px', borderRadius: 8, fontSize: 13, cursor: 'pointer', fontWeight: 500 }} onClick={logout}>Keluar</button>
         </div>
       </div>

@@ -2,9 +2,9 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { fmt } from '@/lib/utils'
+import { parseTransactionMetadata } from '@/lib/transaction-meta'
 
 interface Txn { id: string; type: string; tanggal: string; ket: string; nominal: number; catatan: string; nota_num: string }
-interface DetailItem { nama: string; qty: number; satuan: string; harga: number; subtotal: number }
 
 function wrapReceiptText(text: string, maxCharacters: number) {
   const lines: string[] = []
@@ -40,33 +40,19 @@ export default function RiwayatPage() {
 
   const list = txns.filter(t => filter === 'semua' || t.type === filter)
 
-  function parseDetailItems(catatan: string): DetailItem[] {
-    if (!catatan) return []
-    try {
-      const parsed = JSON.parse(catatan)
-      if (Array.isArray(parsed)) {
-        return parsed.map((item: any) => ({
-          nama: item.nama || '-',
-          qty: Number(item.qty || 0),
-          satuan: item.satuan || '',
-          harga: Number(item.harga || 0),
-          subtotal: Number(item.subtotal || (Number(item.qty || 0) * Number(item.harga || 0))),
-        }))
-      }
-    } catch {}
-    return []
-  }
-
   async function dlNota() {
     if (!sel) return
     const { jsPDF } = (await import('jspdf')).default ? (await import('jspdf')) : await import('jspdf')
-    const detailItems = parseDetailItems(sel.catatan)
+    const metadata = parseTransactionMetadata(sel.catatan)
+    const detailItems = metadata.items
     const rows: [string, string][] = [
       ['Tanggal', sel.tanggal],
       ['Jenis', sel.type === 'masuk' ? 'Uang Masuk' : 'Uang Keluar'],
       ['Keterangan', sel.ket],
     ]
-    if (detailItems.length === 0) rows.push(['Catatan', sel.catatan || '-'])
+    if (metadata.category) rows.push(['Klasifikasi', metadata.category])
+    if (metadata.enteredBy) rows.push(['Dicatat oleh', metadata.enteredBy])
+    if (metadata.note) rows.push(['Catatan', metadata.note])
     const companyLines = wrapReceiptText(coName || 'KeuanganKu', 25)
     const rowLines = rows.map(([label, value]) => [
       ...wrapReceiptText(`${label}:`, 38),
@@ -132,7 +118,7 @@ export default function RiwayatPage() {
     doc.setFont('helvetica', 'normal')
     doc.setFontSize(7)
     doc.setTextColor(110, 110, 110)
-    doc.text('KeuanganKu - Aplikasi Kontrol Keuangan Usaha', 40, y, { align: 'center' })
+    doc.text('KeuanganKu - Catatan Keuangan Keluarga', 40, y, { align: 'center' })
     doc.save('nota-' + (sel.nota_num || sel.id) + '.pdf')
   }
 
@@ -162,7 +148,17 @@ export default function RiwayatPage() {
                 <p style={{ fontSize: 13, fontWeight: 500, color: '#412402', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {t.ket} <span className="badge-nota">Nota</span>
                 </p>
-                <p style={{ fontSize: 11, color: '#854F0B' }}>{t.tanggal} · {t.nota_num || t.id}</p>
+                <p style={{ fontSize: 11, color: '#854F0B' }}>
+                  {t.tanggal} · {t.nota_num || t.id}
+                  {(() => {
+                    const metadata = parseTransactionMetadata(t.catatan)
+                    const details = [
+                      metadata.enteredBy || (t.type === 'keluar' ? 'Pencatat belum diisi' : ''),
+                      t.type === 'keluar' ? metadata.category || 'Belum diklasifikasi' : '',
+                    ].filter(Boolean)
+                    return details.length ? ` · ${details.join(' · ')}` : ''
+                  })()}
+                </p>
               </div>
               <p style={{ fontSize: 13, fontWeight: 500, color: t.type === 'masuk' ? '#0F6E56' : '#993C1D', whiteSpace: 'nowrap' }}>
                 {t.type === 'masuk' ? '+' : '-'}{fmt(t.nominal)}
@@ -175,7 +171,15 @@ export default function RiwayatPage() {
           <>
             <div className="card" style={{ marginBottom: 12 }}>
               <p style={{ fontSize: 14, fontWeight: 500, color: '#412402', marginBottom: 12 }}>Detail transaksi</p>
-              {[['No. Nota', sel.nota_num || sel.id], ['Tanggal', sel.tanggal], ['Jenis', sel.type === 'masuk' ? 'Uang masuk' : 'Uang keluar'], ['Keterangan', sel.ket], ['Jumlah', fmt(sel.nominal)]].map(([l, v]) => (
+              {[
+                ['No. Nota', sel.nota_num || sel.id],
+                ['Tanggal', sel.tanggal],
+                ['Jenis', sel.type === 'masuk' ? 'Uang masuk' : 'Uang keluar'],
+                ['Keperluan', sel.ket],
+                ...(parseTransactionMetadata(sel.catatan).category ? [['Klasifikasi', parseTransactionMetadata(sel.catatan).category]] : []),
+                ...(parseTransactionMetadata(sel.catatan).enteredBy ? [['Dicatat oleh', parseTransactionMetadata(sel.catatan).enteredBy]] : []),
+                ['Jumlah', fmt(sel.nominal)],
+              ].map(([l, v]) => (
                 <div key={l} style={{ display: 'flex', justifyContent: 'space-between', padding: '7px 0', borderBottom: '0.5px solid #FFF3CD', fontSize: 13 }}>
                   <span style={{ color: '#854F0B' }}>{l}</span>
                   <span style={{ color: '#412402', fontWeight: 500 }}>{v}</span>
@@ -183,12 +187,13 @@ export default function RiwayatPage() {
               ))}
 
               {(() => {
-                const detailItems = parseDetailItems(sel.catatan)
+                const metadata = parseTransactionMetadata(sel.catatan)
+                const detailItems = metadata.items
                 if (detailItems.length === 0) {
                   return (
                     <div style={{ marginTop: 12, paddingTop: 8, borderTop: '0.5px solid #FFF3CD' }}>
                       <p style={{ fontSize: 12, fontWeight: 500, color: '#412402', marginBottom: 6 }}>Catatan</p>
-                      <p style={{ fontSize: 12, color: '#412402', whiteSpace: 'pre-wrap' }}>{sel.catatan || '-'}</p>
+                      <p style={{ fontSize: 12, color: '#412402', whiteSpace: 'pre-wrap' }}>{metadata.note || '-'}</p>
                     </div>
                   )
                 }
@@ -214,6 +219,7 @@ export default function RiwayatPage() {
                         </div>
                       ))}
                     </div>
+                    {metadata.note && <p style={{ fontSize: 12, color: '#412402', marginTop: 8 }}>Catatan: {metadata.note}</p>}
                   </div>
                 )
               })()}
@@ -227,15 +233,22 @@ export default function RiwayatPage() {
                 <p className="receipt-number">No. {sel.nota_num || sel.id}</p>
               </div>
               <div className="receipt-meta">
-                {[['Tanggal', sel.tanggal], ['Jenis', sel.type === 'masuk' ? 'Uang masuk' : 'Uang keluar'], ['Keterangan', sel.ket]].map(([label, value]) => (
+                {[
+                  ['Tanggal', sel.tanggal],
+                  ['Jenis', sel.type === 'masuk' ? 'Uang masuk' : 'Uang keluar'],
+                  ['Keperluan', sel.ket],
+                  ...(parseTransactionMetadata(sel.catatan).category ? [['Klasifikasi', parseTransactionMetadata(sel.catatan).category]] : []),
+                  ...(parseTransactionMetadata(sel.catatan).enteredBy ? [['Dicatat oleh', parseTransactionMetadata(sel.catatan).enteredBy]] : []),
+                ].map(([label, value]) => (
                   <p key={label}><span>{label}</span><strong>{value}</strong></p>
                 ))}
               </div>
 
               {(() => {
-                const detailItems = parseDetailItems(sel.catatan)
+                const metadata = parseTransactionMetadata(sel.catatan)
+                const detailItems = metadata.items
                 if (detailItems.length === 0) {
-                  return <p className="receipt-section-title" style={{ textTransform: 'none', letterSpacing: 0 }}>{sel.catatan || '-'}</p>
+                  return <p className="receipt-section-title" style={{ textTransform: 'none', letterSpacing: 0 }}>{metadata.note || '-'}</p>
                 }
 
                 return (
@@ -250,12 +263,13 @@ export default function RiwayatPage() {
                         </div>
                       </div>
                     ))}
+                    {metadata.note && <p className="receipt-section-title" style={{ textTransform: 'none', letterSpacing: 0 }}>Catatan: {metadata.note}</p>}
                   </div>
                 )
               })()}
 
               <div className="receipt-grand-total"><strong>TOTAL</strong><strong>{fmt(sel.nominal)}</strong></div>
-              <p className="receipt-thanks">KeuanganKu - Aplikasi Kontrol Keuangan Usaha</p>
+              <p className="receipt-thanks">KeuanganKu - Catatan Keuangan Keluarga</p>
             </div>
 
             <button className="btn-dark" onClick={dlNota}>⬇ Download nota (PDF)</button>

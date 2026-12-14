@@ -2,6 +2,7 @@
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { today } from '@/lib/utils'
+import { EXPENSE_CATEGORIES, TRANSACTION_INPUTTERS } from '@/lib/transaction-meta'
 
 interface DetailItem {
   nama: string
@@ -17,6 +18,8 @@ export default function FormKeluarPage() {
   const [ket, setKet] = useState('')
   const [nom, setNom] = useState('')
   const [cat, setCat] = useState('')
+  const [category, setCategory] = useState<string>(EXPENSE_CATEGORIES[0])
+  const [enteredBy, setEnteredBy] = useState<string>(TRANSACTION_INPUTTERS[0])
   const [items, setItems] = useState<DetailItem[]>([
     { nama: '', qty: '1', satuan: '', harga: '' },
   ])
@@ -85,6 +88,8 @@ export default function FormKeluarPage() {
         ket,
         nominal: total,
         catatan: cat,
+        category,
+        entered_by: enteredBy,
         details: validItems.map(item => ({
           nama: item.nama,
           qty: Number(item.qty || 0),
@@ -102,12 +107,12 @@ export default function FormKeluarPage() {
   return (
     <div style={{ background: '#FFF8E1', minHeight: '100vh' }}>
       <div className="topbar" style={{ background: '#993C1D' }}>
-        <p style={{ fontSize: 15, fontWeight: 500, color: '#FAECE7' }}>Catat uang keluar</p>
+        <p style={{ fontSize: 15, fontWeight: 500, color: '#FAECE7' }}>Catat pengeluaran keluarga</p>
       </div>
       <div style={{ padding: 16 }}>
         <button style={{ background: '#FAEEDA', color: '#412402', border: '0.5px solid #FAC775', padding: '7px 14px', borderRadius: 8, fontSize: 13, cursor: 'pointer', marginBottom: 14 }} onClick={() => router.push('/dashboard')}>← Kembali</button>
         <div className="card">
-          <p style={{ fontSize: 15, fontWeight: 500, color: '#412402', marginBottom: 16 }}>Form uang keluar</p>
+          <p style={{ fontSize: 15, fontWeight: 500, color: '#412402', marginBottom: 16 }}>Form pengeluaran keluarga</p>
 
           <div style={{ marginBottom: 12 }}>
             <label style={{ display: 'block', fontSize: 13, color: '#633806', marginBottom: 4, fontWeight: 500 }}>Tanggal</label>
@@ -117,6 +122,21 @@ export default function FormKeluarPage() {
           <div style={{ marginBottom: 12 }}>
             <label style={{ display: 'block', fontSize: 13, color: '#633806', marginBottom: 4, fontWeight: 500 }}>Keperluan / tujuan</label>
             <input value={ket} onChange={e => setKet(e.target.value)} placeholder="Pembelian bahan bangunan, bayar listrik..." />
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 12 }}>
+            <div>
+              <label style={{ display: 'block', fontSize: 13, color: '#633806', marginBottom: 4, fontWeight: 500 }}>Klasifikasi pengeluaran</label>
+              <select value={category} onChange={e => setCategory(e.target.value)}>
+                {EXPENSE_CATEGORIES.map(value => <option key={value} value={value}>{value}</option>)}
+              </select>
+            </div>
+            <div>
+              <label style={{ display: 'block', fontSize: 13, color: '#633806', marginBottom: 4, fontWeight: 500 }}>Dicatat oleh</label>
+              <select value={enteredBy} onChange={e => setEnteredBy(e.target.value)}>
+                {TRANSACTION_INPUTTERS.map(value => <option key={value} value={value}>{value}</option>)}
+              </select>
+            </div>
           </div>
 
           <div style={{ marginBottom: 12 }}>
@@ -160,9 +180,9 @@ export default function FormKeluarPage() {
           </div>
 
           {err && <p style={{ fontSize: 12, color: '#A32D2D', marginBottom: 8 }}>{err}</p>}
-          {ok && <p style={{ fontSize: 13, color: '#155724', background: '#D4EDDA', padding: '10px 14px', borderRadius: 8, marginBottom: 8 }}>Tersimpan! Bukti pembayaran dibuat ✓</p>}
+          {ok && <p style={{ fontSize: 13, color: '#155724', background: '#D4EDDA', padding: '10px 14px', borderRadius: 8, marginBottom: 8 }}>Pengeluaran keluarga tersimpan ✓</p>}
           <button style={{ background: '#993C1D', color: '#FAECE7', border: 'none', padding: 11, borderRadius: 8, fontSize: 14, fontWeight: 500, cursor: 'pointer', width: '100%' }} onClick={save} disabled={loading}>
-            {loading ? 'Menyimpan...' : 'Simpan & buat bukti'}
+            {loading ? 'Menyimpan...' : 'Simpan pengeluaran'}
           </button>
         </div>
       </div>
