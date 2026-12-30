@@ -233,12 +233,6 @@ export default function DashboardPage() {
         </div>
 
         {/* Menu utama */}
-        {isOwner && (
-          <div style={{ background: '#FFF3CD', border: '0.5px solid #FAC775', borderRadius: 8, padding: '10px 14px', marginBottom: 14, fontSize: 13, color: '#854F0B' }}>
-            Mode owner: akun ini hanya dapat melihat data, tidak dapat mengubah atau menambah transaksi.
-          </div>
-        )}
-
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 16 }}>
           {[
             { label: 'Pemasukan', desc: 'Catat uang masuk keluarga', bg: '#E1F5EE', icon: '↑', href: '/masuk', editable: true },
@@ -247,7 +241,6 @@ export default function DashboardPage() {
             { label: 'Rekap bulanan', desc: 'Laporan & download', bg: '#EAF3DE', icon: '▤', href: '/rekap', editable: false },
             { label: 'Utang & Piutang', desc: 'Catat & cicil utang piutang', bg: '#F0E6FB', icon: '⇄', href: '/utang', editable: true },
           ]
-            .filter(m => !isOwner || !m.editable)
             .map(m => (
               <div key={m.href} className="card" style={{ cursor: 'pointer', padding: 14 }} onClick={() => router.push(m.href)}>
                 <div style={{ width: 32, height: 32, background: m.bg, borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 8, fontSize: 14 }}>
