@@ -32,7 +32,11 @@ export default function DashboardPage() {
     Promise.all([
       fetch(`/api/transaksi?co_id=${id}`).then(r => r.json()),
       fetch(`/api/debts?co_id=${id}`).then(r => r.json()),
-    ]).then(([t, d]) => { setTxns(t || []); setDebts(Array.isArray(d) ? d : []); setLoading(false) })
+    ]).then(([t, d]) => {
+      setTxns(Array.isArray(t) ? t : [])
+      setDebts(Array.isArray(d) ? d : [])
+      setLoading(false)
+    })
   }, [router])
 
   const now = new Date()

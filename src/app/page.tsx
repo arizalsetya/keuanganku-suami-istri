@@ -1,11 +1,9 @@
 'use client'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { createClient } from '@/lib/supabase'
 
 export default function LoginPage() {
   const router = useRouter()
-  const supabase = createClient()
   const [email, setEmail] = useState('')
   const [pin, setPin] = useState('')
   const [err, setErr] = useState('')
@@ -13,25 +11,25 @@ export default function LoginPage() {
 
   async function doLogin() {
     setErr(''); setLoading(true)
-    // Cek perusahaan dengan email + pin
-    const { data, error } = await supabase
-      .from('companies')
-      .select('id, name, active, role')
-      .eq('email', email.trim())
-      .eq('pin', pin.trim())
-      .single()
+    const res = await fetch('/api/auth/user', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: email.trim(), pin: pin.trim() }),
+    })
+    const data = await res.json()
 
-    if (error || !data) {
-      setErr('Email atau PIN tidak sesuai.'); setLoading(false); return
+    if (!res.ok || !data.ok) {
+      setErr(data.message || 'Email atau PIN tidak sesuai.')
+      setLoading(false)
+      return
     }
-    if (!data.active) {
-      setErr('Akun perusahaan ini belum aktif. Hubungi developer.'); setLoading(false); return
-    }
+
+    const user = data.user
     // Simpan sesi perusahaan ke localStorage
-    localStorage.setItem('co_id', data.id)
-    localStorage.setItem('co_name', data.name)
-    localStorage.setItem('user_role', data.role || 'user')
-    localStorage.setItem('is_owner', String(data.role === 'owner'))
+    localStorage.setItem('co_id', user.id)
+    localStorage.setItem('co_name', user.name)
+    localStorage.setItem('user_role', user.role || 'user')
+    localStorage.setItem('is_owner', String(user.role === 'owner'))
     router.push('/dashboard')
     setLoading(false)
   }
@@ -60,12 +58,6 @@ export default function LoginPage() {
         <button className="btn-yellow" onClick={doLogin} disabled={loading}>
           {loading ? 'Memuat...' : 'Masuk'}
         </button>
-        <p style={{ textAlign: 'center', marginTop: 14, fontSize: 13, color: '#854F0B' }}>
-          Admin?{' '}
-          <span style={{ cursor: 'pointer', fontWeight: 500, color: '#412402', textDecoration: 'underline' }} onClick={() => router.push('/admin')}>
-            Login admin
-          </span>
-        </p>
       </div>
     </div>
   )
